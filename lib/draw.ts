@@ -1,4 +1,10 @@
-export type Participant = { name: string; excludes: string[] };
+export type Participant = {
+  name: string;
+  /** Family / household label. People with the same non-empty group never draw each other. */
+  group: string;
+  /** Extra one-off pairs (by name) who can't draw each other. */
+  excludes: string[];
+};
 export type Assignment = { giver: string; receiver: string };
 
 function shuffle<T>(items: T[]): T[] {
@@ -10,14 +16,29 @@ function shuffle<T>(items: T[]): T[] {
   return a;
 }
 
+const norm = (g: string) => g.trim().toLowerCase();
+
+/** Best-guess family label from a full name: the last word, if there are at least two. */
+export function surnameOf(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts.length >= 2 ? parts[parts.length - 1] : "";
+}
+
 /**
- * Random Secret Santa draw. Nobody draws themselves or anyone in their
- * `excludes` list. Uses randomized backtracking, so every valid draw is
+ * Random Secret Santa draw. Nobody draws themselves, anyone in their
+ * `excludes` list, or anyone in the same family `group`. Uses randomized backtracking, so every valid draw is
  * reachable and impossible setups are detected (returns null).
  */
 export function drawNames(people: Participant[]): Assignment[] | null {
   const names = people.map((p) => p.name);
-  const banned = new Map(people.map((p) => [p.name, new Set([p.name, ...p.excludes])]));
+  const banned = new Map(
+    people.map((p) => {
+      const sameFamily = people
+        .filter((o) => norm(p.group) !== "" && norm(o.group) === norm(p.group))
+        .map((o) => o.name);
+      return [p.name, new Set([p.name, ...p.excludes, ...sameFamily])];
+    }),
+  );
   const givers = shuffle(names);
   const used = new Set<string>();
   const result: Assignment[] = [];

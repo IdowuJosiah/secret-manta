@@ -6,7 +6,7 @@ h1 { margin:0 0 8px; }
 .muted { color:#7a6c62; } .small { font-size:14px; }
 .error { color:var(--red); }
 .row { display:flex; gap:8px; margin:12px 0; } .between { justify-content:space-between; align-items:center; margin:0; }
-input { flex:1; padding:10px 12px; font:inherit; border:1px solid var(--line); border-radius:8px; background:#fff; }
+input, textarea { flex:1; padding:10px 12px; font:inherit; border:1px solid var(--line); border-radius:8px; background:#fff; }
 button { padding:10px 14px; font:inherit; border:0; border-radius:8px; background:var(--green); color:#fff; cursor:pointer; }
 button:disabled { opacity:.45; cursor:not-allowed; }
 button.primary { width:100%; margin-top:12px; background:var(--red); font-weight:600; }
@@ -20,3 +20,7 @@ button.name { flex:1; text-align:left; background:transparent; color:var(--ink);
 .chip.on { background:var(--red); color:#fff; border-color:var(--red); }
 .reveal { text-align:center; margin:16px 0; padding:20px; background:#fff; border:2px solid var(--red); border-radius:12px; }
 .big { font-size:32px; font-weight:700; margin:4px 0 16px; color:var(--red); }
+textarea { width:100%; resize:vertical; }
+input.family { flex:none; width:9rem; padding:6px 10px; }
+details { margin-top:8px; } summary { cursor:pointer; }
+form button[type="submit"] { margin-top:4px; }

@@ -1,27 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { drawNames, encodeLink, type Assignment, type Participant } from "@/lib/draw";
+import { drawNames, encodeLink, surnameOf, type Assignment, type Participant } from "@/lib/draw";
 
 export default function Home() {
   const [people, setPeople] = useState<Participant[]>([]);
-  const [name, setName] = useState("");
+  const [names, setNames] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<Assignment[] | null>(null);
   const [shown, setShown] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
-  function addPerson(e: React.FormEvent) {
+  function addPeople(e: React.FormEvent) {
     e.preventDefault();
-    const n = name.trim();
-    if (!n) return;
-    if (people.some((p) => p.name.toLowerCase() === n.toLowerCase())) {
-      setError(`"${n}" is already on the list.`);
-      return;
+    const seen = new Set(people.map((p) => p.name.toLowerCase()));
+    const added: Participant[] = [];
+    const skipped: string[] = [];
+    for (const line of names.split("\n")) {
+      const [rawName, ...rest] = line.split(",");
+      const n = rawName.trim();
+      if (!n) continue;
+      if (seen.has(n.toLowerCase())) {
+        skipped.push(n);
+        continue;
+      }
+      seen.add(n.toLowerCase());
+      // "Name, Family" sets the family explicitly; otherwise guess it from the surname.
+      added.push({ name: n, group: rest.join(",").trim() || surnameOf(n), excludes: [] });
     }
-    setPeople([...people, { name: n, excludes: [] }]);
-    setName("");
-    setError("");
+    if (added.length) setPeople([...people, ...added]);
+    setNames("");
+    setError(skipped.length ? `Skipped duplicate${skipped.length > 1 ? "s" : ""}: ${skipped.join(", ")}.` : "");
+  }
+
+  function setGroup(n: string, group: string) {
+    setPeople(people.map((p) => (p.name === n ? { ...p, group } : p)));
   }
 
   function remove(n: string) {
@@ -47,7 +60,9 @@ export default function Home() {
   function draw() {
     const res = drawNames(people);
     if (!res) {
-      setError("No valid draw is possible with these rules. Remove an exclusion or add more people.");
+      setError(
+        "No valid draw is possible with these rules. Usually one family is more than half of everyone, or there are too many extra exclusions. Add people from other families or loosen a rule.",
+      );
       return;
     }
     setError("");
@@ -112,37 +127,73 @@ export default function Home() {
   return (
     <>
       <h1>🎅 Secret Santa</h1>
-      <p className="muted">Add everyone taking part, then draw. Nothing is stored or sent anywhere.</p>
-      <form onSubmit={addPerson} className="row">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Add a name" aria-label="Name" />
-        <button type="submit">Add</button>
+      <p className="muted">
+        Add everyone taking part, then draw. Nobody will be matched with someone from their own family. Nothing is
+        stored or sent anywhere.
+      </p>
+      <form onSubmit={addPeople}>
+        <textarea
+          value={names}
+          onChange={(e) => setNames(e.target.value)}
+          placeholder={"One person per line, e.g.\nAda Okafor\nBen Okafor\nDan Smith, Smith-Lagos"}
+          aria-label="Names, one per line"
+          rows={4}
+        />
+        <p className="muted small">
+          The family is guessed from the last word of the name. To override it (for example a spouse with a different
+          surname), add a comma and the family name after the person: <em>Chi Adeyemi, Okafor</em>. You can also
+          change it below.
+        </p>
+        <button type="submit" disabled={!names.trim()}>
+          Add people
+        </button>
       </form>
       {error && <p className="error">{error}</p>}
+
+      <datalist id="families">
+        {[...new Set(people.map((p) => p.group.trim()).filter(Boolean))].map((g) => (
+          <option key={g} value={g} />
+        ))}
+      </datalist>
 
       <ul className="list">
         {people.map((p) => (
           <li key={p.name} className="person">
             <div className="row between">
               <span>{p.name}</span>
-              <button className="ghost" onClick={() => remove(p.name)} aria-label={`Remove ${p.name}`}>
-                ✕
-              </button>
+              <div className="row between">
+                <input
+                  className="family"
+                  list="families"
+                  value={p.group}
+                  onChange={(e) => setGroup(p.name, e.target.value)}
+                  placeholder="Family"
+                  aria-label={`${p.name}'s family`}
+                />
+                <button className="ghost" onClick={() => remove(p.name)} aria-label={`Remove ${p.name}`}>
+                  ✕
+                </button>
+              </div>
             </div>
             {people.length > 2 && (
-              <div className="chips" aria-label={`${p.name} cannot draw`}>
-                <span className="muted small">Can&apos;t draw:</span>
-                {people
-                  .filter((o) => o.name !== p.name)
-                  .map((o) => (
-                    <button
-                      key={o.name}
-                      className={p.excludes.includes(o.name) ? "chip on" : "chip"}
-                      onClick={() => toggleExclude(p.name, o.name)}
-                    >
-                      {o.name}
-                    </button>
-                  ))}
-              </div>
+              <details>
+                <summary className="muted small">
+                  Also can&apos;t draw{p.excludes.length ? ` (${p.excludes.length})` : ""}
+                </summary>
+                <div className="chips" aria-label={`${p.name} cannot draw`}>
+                  {people
+                    .filter((o) => o.name !== p.name)
+                    .map((o) => (
+                      <button
+                        key={o.name}
+                        className={p.excludes.includes(o.name) ? "chip on" : "chip"}
+                        onClick={() => toggleExclude(p.name, o.name)}
+                      >
+                        {o.name}
+                      </button>
+                    ))}
+                </div>
+              </details>
             )}
           </li>
         ))}
